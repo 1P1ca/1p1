@@ -1,0 +1,28 @@
+{
+  "_note": "À fusionner dans .claude/settings.json (clé hooks) seulement après un passage en mode monitor. Voir README.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/agent-shield/shield.py\" prompt", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/agent-shield/shield.py\" pre", "timeout": 10 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/agent-shield/shield.py\" post", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
