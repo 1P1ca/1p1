@@ -70,18 +70,21 @@ def sync_reason(path: Path) -> str | None:
 # Commande de hook
 # --------------------------------------------------------------------------- #
 
-def hook_command(app: Path, mode: str, kind: str) -> str:
+def hook_command(app: Path, mode: str, kind: str, python: str = "python3") -> str:
     """Enveloppe sh : un script introuvable ne doit JAMAIS bloquer l'agent.
 
     (Un `python3 fichier-manquant` sort en code 2, qui est un code de BLOCAGE pour Claude Code.)
+    L'interpréteur est gravé par chemin absolu : une app lancée depuis le Finder/Dock a un PATH réduit
+    qui peut ne pas contenir le python3 de Homebrew ; repli sur `python3` si ce chemin disparaît.
     Si le projet courant embarque déjà Agent-Shield, le hook utilisateur s'efface : sinon chaque
     hook se déclencherait deux fois (journal et annotations en double).
     """
     script = (
+        f'P="{python}"; [ -x "$P" ] || P=python3; '
         f'F="{app}/shield.py"; '
         '[ -f "$CLAUDE_PROJECT_DIR/agent-shield/shield.py" ] && exit 0; '
         '[ -f "$F" ] || { echo "agent-shield: $F introuvable, hook ignoré" >&2; exit 0; }; '
-        'exec python3 "$F" "$0"'
+        'exec "$P" "$F" "$0"'
     )
     return f"{MARK} AGENTSHIELD_MODE={mode} sh -c {shlex.quote(script)} {kind}"
 
@@ -106,11 +109,11 @@ def remove_managed(data: dict) -> None:
         del data["hooks"]
 
 
-def merge_hooks(data: dict, app: Path, mode: str) -> None:
+def merge_hooks(data: dict, app: Path, mode: str, python: str = "python3") -> None:
     remove_managed(data)
     hooks = data.setdefault("hooks", {})
     for event, (kind, with_matcher) in EVENTS.items():
-        group: dict = {"hooks": [{"type": "command", "command": hook_command(app, mode, kind), "timeout": 10}]}
+        group: dict = {"hooks": [{"type": "command", "command": hook_command(app, mode, kind, python), "timeout": 10}]}
         if with_matcher:
             group = {"matcher": "*", **group}
         hooks.setdefault(event, []).append(group)
@@ -195,15 +198,20 @@ def cmd_install(args) -> int:
             die(f"le {label} serait dans un dossier synchronisé : {p} → {why}. "
                 f"Choisir un dossier local (défaut : ~/.agentshield).")
 
+    python = args.python or sys.executable
+    if re.search(r'["$`\\\n]', python):
+        die(f"chemin d'interpréteur non supporté (caractères spéciaux) : {python}")
+
     sp = settings_path()
     data = load_settings(sp)
     before = json.dumps(data, sort_keys=True)
-    merge_hooks(data, app, args.mode)
+    merge_hooks(data, app, args.mode, python)
 
     print(f"Module    : {app}")
     print(f"Journal   : {state_home()}")
     print(f"Config    : {sp}")
     print(f"Mode      : {args.mode}")
+    print(f"Python    : {python}")
     if args.dry_run:
         print("\n[simulation] aucun fichier modifié.")
         print("Hooks qui seraient fusionnés : " + ", ".join(EVENTS))
@@ -292,6 +300,7 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("install", help="installer / mettre à jour (idempotent)")
     i.add_argument("--mode", choices=["monitor", "enforce"], default="monitor")
     i.add_argument("--dest", help="dossier du module (local, non synchronisé)")
+    i.add_argument("--python", help="interpréteur gravé dans les hooks (défaut : celui qui lance l'installateur)")
     i.add_argument("--dry-run", action="store_true")
     i.set_defaults(fn=cmd_install)
     s = sub.add_parser("status", help="état de l'installation sur cet appareil")
