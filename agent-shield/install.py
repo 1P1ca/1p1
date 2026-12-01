@@ -172,6 +172,24 @@ def selftest(app: Path) -> None:
                              capture_output=True, text=True, env=env, timeout=30)
         if pre.returncode != 0:
             die(f"auto-test : le hook pre a échoué (code {pre.returncode}). {pre.stderr.strip()}")
+        post = subprocess.run([sys.executable, str(app / "shield.py"), "post"],
+                              input=json.dumps({**event, "tool_response": "Bonjour, ordre du jour."}),
+                              capture_output=True, text=True, env=env, timeout=30)
+        if post.returncode != 0 or post.stdout.strip():
+            die(f"auto-test : le hook post devait rester silencieux sur un contenu sain "
+                f"(code {post.returncode}). {post.stdout.strip()[:200]} {post.stderr.strip()}")
+        normal = subprocess.run([sys.executable, str(app / "shield.py"), "prompt"],
+                                input=json.dumps({"session_id": "selftest", "prompt": "Prépare mon brief du matin"}),
+                                capture_output=True, text=True, env=env, timeout=30)
+        if normal.returncode != 0 or normal.stdout.strip():
+            die(f"auto-test : le hook prompt ne doit JAMAIS bloquer un prompt ordinaire "
+                f"(code {normal.returncode}). {normal.stdout.strip()[:200]} {normal.stderr.strip()}")
+        status = subprocess.run([sys.executable, str(app / "shield.py"), "prompt"],
+                                input=json.dumps({"session_id": "selftest", "prompt": "shield:status"}),
+                                capture_output=True, text=True, env=env, timeout=30)
+        if status.returncode != 0 or "Hooks actifs" not in status.stdout:
+            die(f"auto-test : la réponse de shield:status est inattendue (code {status.returncode}). "
+                f"{status.stdout.strip()[:200]} {status.stderr.strip()}")
 
 
 def module_version(app: Path) -> str:
@@ -233,8 +251,10 @@ def cmd_install(args) -> int:
     print(f"Hooks    : {', '.join(EVENTS)} " + ("(fusionnés)" if changed else "(déjà à jour)"))
     if backup:
         print(f"Sauvegarde de la configuration : {backup}")
-    print("Prendre effet : ouvrir une NOUVELLE session Claude Code. Vérifier : python3 "
-          f"{Path(__file__).name} status")
+    print("\nPrendre effet : ouvrir une NOUVELLE session Claude Code (pas une conversation claude.ai).")
+    print("Test dans la session : taper  shield:status")
+    print("  → la réponse « Hooks actifs… » affichée avec « blocked by hook » est NORMALE (pas une erreur).")
+    print(f"État de l'installation : python3 {Path(__file__).resolve()} status")
     return 0
 
 
