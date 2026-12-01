@@ -96,6 +96,15 @@ class TestPre(unittest.TestCase):
         for tool, inp in [("Read", {"file_path": "x"}), ("Bash", {"command": "ls"}), ("mcp__X__get_a", {})]:
             self.assertEqual(decide_pre(ev(tool, **inp), P, False).action, "pass")
 
+    def test_env_mode_override(self):
+        os.environ["AGENTSHIELD_MODE"] = "monitor"
+        try:
+            self.assertEqual(load_policy()["mode"], "monitor")
+            os.environ["AGENTSHIELD_MODE"] = "bogus"
+            self.assertEqual(load_policy()["mode"], "enforce")
+        finally:
+            del os.environ["AGENTSHIELD_MODE"]
+
     def test_extend_policy(self):
         import json, tempfile
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:

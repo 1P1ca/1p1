@@ -97,6 +97,9 @@ def load_policy(path: str | os.PathLike | None = None) -> dict:
                 policy[key[7:]] = policy[key[7:]] + list(value)  # ajoute aux défauts
             elif not key.startswith("_"):
                 policy[key] = value
+    env_mode = os.environ.get("AGENTSHIELD_MODE", "").strip().lower()
+    if env_mode in ("enforce", "monitor"):  # surcharge versionnable (commande du hook)
+        policy["mode"] = env_mode
     return policy
 
 

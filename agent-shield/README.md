@@ -20,10 +20,11 @@ Principe : le bouclier **ne donne jamais** de permission (`allow`). Il retourne 
 
 ## Installation (progressive)
 
-1. **Valider à blanc.** Créer `agent-shield/policy.json` avec `{"mode": "monitor"}`. Tout est journalisé, rien n'est bloqué.
-2. **Brancher les hooks.** Fusionner la clé `hooks` de `agent-shield/settings.example.json` dans `.claude/settings.json` (modification d'un fichier de configuration : à approuver par Philippe).
-3. **Une semaine de monitor**, puis `python3 agent-shield/shield.py audit report` pour mesurer le bruit.
-4. **Passer en `enforce`** (supprimer la ligne `mode`) et ajuster `trusted_domains` / `allow_tools`.
+1. **Hooks branchés en mode `monitor`** dans `.claude/settings.json` (fait). Le mode est fixé par `AGENTSHIELD_MODE=monitor` dans la commande de chaque hook : versionné, donc identique dans toutes les sessions. Tout est journalisé, rien n'est bloqué ni annoté, sauf `shield:status` / `shield:clear` qui restent actifs.
+2. **Une semaine de monitor**, puis `python3 agent-shield/shield.py audit report` pour mesurer le bruit (décisions `monitor:ask` / `monitor:deny` et verdicts).
+3. **Passer en `enforce`** : retirer `AGENTSHIELD_MODE=monitor` des trois commandes de `.claude/settings.json`, après avoir ajusté `trusted_domains` / `allow_tools` dans `agent-shield/policy.json`.
+
+Le mode peut aussi se fixer dans `policy.json` (`{"mode": "monitor"}`, ignoré par git) ; la variable d'environnement a priorité.
 
 ## Commandes
 
