@@ -47,6 +47,25 @@ class TestInstall(InstallCase):
         self.assertFalse(list((self.home / ".agentshield" / "app").rglob("__pycache__")))
         self.assertIn("AGENTSHIELD_MODE=monitor", self.hook_cmd("PreToolUse"))
 
+    def test_final_hint_is_actionable(self):
+        r = self.run_install()
+        self.assertIn("shield:status", r.stdout)
+        self.assertIn("NORMALE", r.stdout)
+        self.assertIn(f"python3 {INSTALL} status", r.stdout)  # chemin complet, plus de « install.py » nu
+
+    def test_selftest_refuses_module_that_blocks_normal_prompts(self):
+        import shutil
+        src = self.home / "src"
+        shutil.copytree(INSTALL.parent, src, ignore=shutil.ignore_patterns("__pycache__", "tests", ".git"))
+        hook = src / "agentshield" / "hook.py"
+        hook.write_text(hook.read_text().replace(
+            'cmd = " ".join(str(event.get("prompt", "")).lower().split())',
+            'cmd = "shield:status"'))  # simule un défaut : tout prompt est traité comme shield:status
+        r = subprocess.run([sys.executable, str(src / "install.py")], capture_output=True, text=True, env=self.env)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("JAMAIS bloquer", r.stderr)
+        self.assertFalse(self.settings.exists(), "configuration intacte si l'auto-test échoue")
+
     def test_idempotent_no_duplicates(self):
         self.run_install()
         first = self.load()

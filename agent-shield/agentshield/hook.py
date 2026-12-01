@@ -128,19 +128,23 @@ def run_prompt(event: dict, policy: dict) -> dict | None:
     """
     cmd = " ".join(str(event.get("prompt", "")).lower().split())
     session = event.get("session_id")
+    note = ("(Réponse normale : Claude Code affiche « blocked by hook » pour toute commande shield:, "
+            "ce n'est pas une erreur.)")
     if cmd in ("shield:clear", "shield: clear"):
         cleared = state.taint_clear(session)
         audit.append({"kind": "taint_clear", "session": state.safe_id(session), "by": "human-prompt"})
-        reason = "[Agent-Shield] Session décontaminée par vous." if cleared else "[Agent-Shield] Session non contaminée."
-        return {"decision": "block", "reason": reason}
+        audit.append({"kind": "prompt_cmd", "session": state.safe_id(session), "cmd": "clear"})
+        what = "Session décontaminée par vous." if cleared else "Session non contaminée, rien à lever."
+        return {"decision": "block", "reason": f"[Agent-Shield] Hooks actifs. {what} {note}"}
     if cmd in ("shield:status", "shield: status"):
+        audit.append({"kind": "prompt_cmd", "session": state.safe_id(session), "cmd": "status"})
         info = state.taint_get(session, policy["taint_ttl_minutes"])
         if info:
-            reason = (f"[Agent-Shield] Session CONTAMINÉE (score {info['score']}, via {info['tool']}; "
-                      f"règles : {', '.join(info['rules'][:4])}). Tapez `shield:clear` pour lever.")
+            what = (f"Session CONTAMINÉE (score {info['score']}, via {info['tool']}; "
+                    f"règles : {', '.join(info['rules'][:4])}). Tapez `shield:clear` pour lever.")
         else:
-            reason = f"[Agent-Shield] Session saine. Mode : {policy['mode']}."
-        return {"decision": "block", "reason": reason}
+            what = f"Session saine. Mode : {policy['mode']}."
+        return {"decision": "block", "reason": f"[Agent-Shield] Hooks actifs. {what} {note}"}
     return None
 
 

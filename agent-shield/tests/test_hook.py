@@ -75,6 +75,23 @@ class TestEndToEnd(HookCase):
         self.assertEqual(pre["hookSpecificOutput"]["permissionDecision"], "ask")
         self.assertIsNone(self.run_hook("prompt", {"session_id": sid, "prompt": "Prépare mon brief du matin"}))
 
+    def test_shield_commands_are_explicit_and_leave_a_trace(self):
+        """Claude Code affiche « blocked by hook » : le message doit dire que c'est normal, et le journal le prouver."""
+        out = self.run_hook("prompt", {"session_id": "sc", "prompt": "shield:status"})
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("Hooks actifs", out["reason"])
+        self.assertIn("ce n'est pas une erreur", out["reason"])
+        self.assertIn("Session saine", out["reason"])
+        lines = rd(os.path.join(self.tmp.name, "audit.jsonl")).splitlines()
+        self.assertIn('"kind":"prompt_cmd"', lines[-1])
+        self.assertIn('"cmd":"status"', lines[-1])
+        self.assertNotIn("prompt\":", lines[-1])  # jamais le texte du prompt
+
+    def test_normal_prompts_never_blocked_nor_logged(self):
+        for prompt in ["bonjour", "Prépare mon brief du matin", "shield", "montre-moi shield:status SVP", ""]:
+            self.assertIsNone(self.run_hook("prompt", {"session_id": "n", "prompt": prompt}), prompt)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "audit.jsonl")))
+
     def test_quarantine_is_opt_in(self):
         import pathlib
         ev = {"session_id": "q", "tool_name": "mcp__X__get_a", "tool_response": INJECTION}
