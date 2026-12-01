@@ -56,6 +56,8 @@ L'installateur copie le module vers `~/.agentshield/app`, l'auto-teste (une inje
 - **Sessions cloud (claude.ai/code)** : protégées par les hooks du dépôt, pas par l'installation locale.
 - **Python** : 3.9+ requis. Testé sous 3.11 et 3.13 ; la syntaxe est vérifiée pour 3.9 (version livrée avec macOS) mais **non exécutée** sous 3.9.
 
+L'interpréteur Python utilisé à l'installation est gravé par chemin absolu dans les hooks (repli sur `python3` s'il disparaît) : une app lancée depuis le Finder ou le Dock a un `PATH` réduit qui peut ne pas contenir le `python3` de Homebrew. `install.py --python CHEMIN` pour en imposer un autre ; relancer `install.py` après une mise à jour de Python.
+
 Un script de hook introuvable ne bloque jamais l'agent (un `python3` sur fichier absent sortirait en code 2, qui est un code de blocage). Le hook est alors ignoré avec un message sur stderr, et `status` signale « MODULE ABSENT ».
 
 ## Commandes

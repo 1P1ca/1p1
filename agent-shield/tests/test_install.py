@@ -181,6 +181,34 @@ class TestSafety(InstallCase):
         self.assertEqual((r.returncode, r.stdout), (0, ""))
         self.assertFalse((self.home / ".agentshield" / "audit.jsonl").exists())
 
+    def test_interpreter_pinned_and_works_without_path(self):
+        """App lancée du Dock : PATH réduit. Le hook doit marcher sans résoudre `python3`."""
+        marker = self.home / "interpreteur-grave-utilise"
+        wrapper = self.home / "pybin" / "mypython"
+        wrapper.parent.mkdir()
+        wrapper.write_text(f'#!/bin/sh\ntouch "{marker}"\nexec "{sys.executable}" "$@"\n')
+        wrapper.chmod(0o755)
+        self.assertEqual(self.run_install("--python", str(wrapper)).returncode, 0)
+        self.assertIn(f'P="{wrapper}"', self.hook_cmd("PreToolUse"))
+        env = {**self.env, "PATH": "/usr/bin:/bin"}  # PATH réduit d'une app du Dock
+        r = self.run_hook("PreToolUse", {"session_id": "s", "tool_name": "mcp__Gmail__send_message", "tool_input": {}}, env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(marker.exists(), "le hook doit utiliser l'interpréteur gravé, pas résoudre python3 via PATH")
+        self.assertIn("monitor:ask", (self.home / ".agentshield" / "audit.jsonl").read_text())
+
+    def test_pinned_interpreter_missing_falls_back_to_python3(self):
+        r = self.run_install("--python", "/nonexistent/python3")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = self.run_hook("PreToolUse", {"session_id": "s", "tool_name": "Bash", "tool_input": {"command": "ls"}})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((self.home / ".agentshield" / "audit.jsonl").exists(), "le repli sur python3 doit s'exécuter")
+
+    def test_reinstall_updates_interpreter(self):
+        self.run_install("--python", "/nonexistent/python3")
+        self.run_install()
+        self.assertIn(f'P="{sys.executable}"', self.hook_cmd("PostToolUse"))
+        self.assertEqual(sum(len(g["hooks"]) for g in self.load()["hooks"]["PostToolUse"]), 1)
+
     def test_path_with_spaces(self):
         dest = self.home / "Application Support" / "shield app"
         r = self.run_install("--dest", str(dest))
