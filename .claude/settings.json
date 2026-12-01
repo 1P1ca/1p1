@@ -55,5 +55,30 @@
       "mcp__Common_Room__commonroom_get_catalog",
       "mcp__Common_Room__commonroom_list_objects"
     ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "AGENTSHIELD_MODE=monitor python3 \"$CLAUDE_PROJECT_DIR/agent-shield/shield.py\" prompt", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "AGENTSHIELD_MODE=monitor python3 \"$CLAUDE_PROJECT_DIR/agent-shield/shield.py\" pre", "timeout": 10 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "AGENTSHIELD_MODE=monitor python3 \"$CLAUDE_PROJECT_DIR/agent-shield/shield.py\" post", "timeout": 10 }
+        ]
+      }
+    ]
   }
 }
