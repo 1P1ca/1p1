@@ -26,6 +26,38 @@ Principe : le bouclier **ne donne jamais** de permission (`allow`). Il retourne 
 
 Le mode peut aussi se fixer dans `policy.json` (`{"mode": "monitor"}`, ignoré par git) ; la variable d'environnement a priorité.
 
+## Déploiement sur vos appareils (Mac mini, portables…)
+
+Le dépôt embarque déjà les hooks pour les sessions ouvertes **dans ce dépôt**. Pour protéger aussi vos autres projets et dossiers, installer au niveau utilisateur, **une fois par appareil** :
+
+```
+git clone https://github.com/1P1ca/1p1 ~/Code/1p1      # ou git pull si déjà cloné — HORS iCloud/OneDrive
+python3 ~/Code/1p1/agent-shield/install.py --dry-run    # voir ce qui sera fait
+python3 ~/Code/1p1/agent-shield/install.py              # installer en mode monitor
+python3 ~/Code/1p1/agent-shield/install.py status       # vérifier
+```
+
+Ouvrir ensuite une **nouvelle** session Claude Code. Mise à jour : `git pull` puis relancer `install.py` (idempotent). Retrait : `install.py uninstall`.
+
+L'installateur copie le module vers `~/.agentshield/app`, l'auto-teste (une injection doit être détectée) **avant** de toucher à la configuration, puis fusionne trois hooks dans `~/.claude/settings.json` avec une sauvegarde horodatée. Vos autres réglages et hooks sont conservés. Si une session s'ouvre dans un projet qui embarque déjà `agent-shield/`, le hook utilisateur s'efface pour éviter le double déclenchement.
+
+### iCloud et OneDrive
+
+| | Traitement |
+| --- | --- |
+| **Module et journal** | **Refusés** dans iCloud, OneDrive, Dropbox, Google Drive et dans `~/Documents` / `~/Desktop` (synchronisés par iCloud si « Bureau et Documents » est actif). Un fichier évincé par la synchronisation ferait échouer le hook, et le journal (métadonnées de travail) ne doit pas partir dans un nuage. Les liens symboliques vers ces dossiers sont suivis. |
+| **Fichiers qu'un agent y lit** | **Protégés** : tout ce qu'il lit (Read, Bash, outils MCP) est analysé comme contenu non fiable, d'où qu'il vienne. |
+| **Clone du dépôt** | À placer hors des dossiers synchronisés. `install.py status` signale un module pointé vers un dossier synchronisé. |
+
+### Hors périmètre de l'installateur
+
+- **Windows** : non pris en charge (l'enveloppe de hook est un script `sh`). Refus explicite, rien n'est modifié.
+- **iPhone / iPad** : aucun hook possible, ces appareils n'exécutent pas Claude Code.
+- **Sessions cloud (claude.ai/code)** : protégées par les hooks du dépôt, pas par l'installation locale.
+- **Python** : 3.9+ requis. Testé sous 3.11 et 3.13 ; la syntaxe est vérifiée pour 3.9 (version livrée avec macOS) mais **non exécutée** sous 3.9.
+
+Un script de hook introuvable ne bloque jamais l'agent (un `python3` sur fichier absent sortirait en code 2, qui est un code de blocage). Le hook est alors ignoré avec un message sur stderr, et `status` signale « MODULE ABSENT ».
+
 ## Commandes
 
 ```
